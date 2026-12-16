@@ -1,14 +1,14 @@
-<!doctype html><html lang="zh-HK"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Hello</title>
+<!doctype html><html lang="zh-HK"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>999.qqs.me</title>
 <style>body{font-family:-apple-system,sans-serif;background:#0f1115;color:#eee;display:grid;place-items:center;min-height:100vh;margin:0}.card{background:#1a1e26;padding:28px;border-radius:16px;width:min(92vw,360px)}input,button{width:100%;padding:12px;margin:6px 0;border-radius:10px;border:1px solid #333;background:#111;color:#eee;box-sizing:border-box}button{background:#f6821f;border:0;font-weight:700;cursor:pointer}.ghost{background:#2a2f3a}#msg{color:#ffb86b;min-height:1.2em}</style></head>
-<body><div class="card"><h1>hello</h1><p id="who">未登入</p><div id="form">
+<body><div class="card"><h1>999.qqs.me</h1><p id="who">未登入</p><div id="form">
 <input id="u" placeholder="用戶名" autocomplete="username"><input id="p" type="password" placeholder="密碼（至少 6 位）" autocomplete="current-password">
 <button onclick="go('/api/login')">登入</button><button class="ghost" onclick="go('/api/register')">註冊</button></div>
-<button id="out" class="ghost" style="display:none" onclick="logout()">登出</button><button id="adminBtn" style="display:none" onclick="location.href='/admin'">管理後台</button><p id="msg"></p></div>
+<button id="out" class="ghost" style="display:none" onclick="logout()">登出</button><button id="photosBtn" style="display:none" onclick="location.href='/photos'">相簿</button><button id="adminBtn" style="display:none" onclick="location.href='/admin'">管理後台</button><p id="msg"></p></div>
 <script>
 async function me(){const r=await fetch('/api/me');const d=await r.json();
  document.getElementById('who').textContent=d.user?('你好，'+d.user+(d.is_admin?'（管理員）':'（普通用戶）')):'未登入';
  document.getElementById('form').style.display=d.user?'none':'block';
- document.getElementById('out').style.display=d.user?'block':'none';document.getElementById('adminBtn').style.display=d.is_admin?'block':'none';}
+ document.getElementById('out').style.display=d.user?'block':'none';document.getElementById('adminBtn').style.display=d.is_admin?'block':'none';document.getElementById('photosBtn').style.display=d.user?'block':'none';}
 async function go(path){const r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:u.value,password:p.value})});
  const d=await r.json();msg.textContent=d.error||(path.endsWith('register')?'註冊成功，而家登入啦':'登入成功');if(d.ok)me();}
 async function logout(){await fetch('/api/logout',{method:'POST'});me();}

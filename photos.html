@@ -1,0 +1,17 @@
+<!doctype html><html lang="zh-HK"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>相簿 - 999.qqs.me</title>
+<style>body{font-family:-apple-system,sans-serif;background:#0f1115;color:#eee;margin:0;padding:20px}.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}img{width:100%;height:150px;object-fit:cover;border-radius:12px}button{padding:10px 16px;border-radius:10px;border:0;background:#f6821f;font-weight:700;cursor:pointer}.del{background:#c0392b;color:#fff}</style></head>
+<body><h1>相簿</h1><p id="msg">載入中…</p>
+<div id="up" style="display:none"><input type="file" id="f" accept="image/*"><button onclick="upload()">上載相片</button></div>
+<div class="grid" id="grid"></div>
+<script>
+let isAdmin=false;
+async function load(){const r=await fetch('/api/photos');const d=await r.json();
+ if(d.error){msg.textContent=d.error+'，請先登入';return;}
+ isAdmin=d.is_admin;up.style.display=isAdmin?'block':'none';
+ msg.textContent=d.photos.length?('共 '+d.photos.length+' 張相'):'未有相片';
+ grid.innerHTML=d.photos.map(p=>`<div><img src="/api/photos/${p.id}"><p>${p.filename||''}<br>${p.uploaded_by||''} ${p.created_at||''}</p>${isAdmin?`<button class="del" onclick="del(${p.id})">刪除</button>`:''}</div>`).join('');}
+async function upload(){if(!f.files[0])return;const fd=new FormData();fd.append('file',f.files[0]);
+ const r=await fetch('/api/photos/upload',{method:'POST',body:fd});const d=await r.json();msg.textContent=d.error||'上載成功';load();}
+async function del(id){if(!confirm('刪除呢張相？'))return;await fetch('/api/photos/'+id,{method:'DELETE'});load();}
+load();
+</script></body></html>

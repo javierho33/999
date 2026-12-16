@@ -13,6 +13,7 @@ async function ensure(db){
   try { await db.exec("ALTER TABLE sessions ADD COLUMN ip TEXT"); } catch {}
   try { await db.exec("ALTER TABLE sessions ADD COLUMN user_agent TEXT"); } catch {}
   await db.exec("CREATE TABLE IF NOT EXISTS banned_ips (ip TEXT PRIMARY KEY, created_at TEXT DEFAULT CURRENT_TIMESTAMP)");
+  await db.exec("CREATE TABLE IF NOT EXISTS photos (id INTEGER PRIMARY KEY AUTOINCREMENT, key TEXT UNIQUE NOT NULL, filename TEXT, uploaded_by TEXT, created_at TEXT DEFAULT CURRENT_TIMESTAMP)");
 }
 function json(o,status=200,headers={}){return new Response(JSON.stringify(o),{status,headers:{'Content-Type':'application/json',...headers}});}
 export default {
@@ -99,6 +100,40 @@ export default {
         if (!id || id === me.id) return json({error:'唔可以刪自己'},400);
         await db.prepare('DELETE FROM sessions WHERE user_id = ?1').bind(id).run();
         await db.prepare('DELETE FROM users WHERE id = ?1').bind(id).run();
+        return json({ok:true});
+      }
+    }
+    if (url.pathname.startsWith('/api/photos')) {
+      const me = await currentUser();
+      if (!me) return json({error:'未登入'},401);
+      if (!env.PHOTOS) return json({error:'相片儲存未綁定'},500);
+      if (url.pathname === '/api/photos' && request.method === 'GET') {
+        const rows = await db.prepare('SELECT id, filename, uploaded_by, created_at FROM photos ORDER BY id DESC').all();
+        return json({photos: rows.results, is_admin: !!me.is_admin});
+      }
+      if (url.pathname === '/api/photos/upload' && request.method === 'POST') {
+        if (!me.is_admin) return json({error:'只有管理員可以上載'},403);
+        const form = await request.formData();
+        const file = form.get('file');
+        if (!file || !file.type.startsWith('image/')) return json({error:'請揀相片檔案'},400);
+        if (file.size > 10 * 1024 * 1024) return json({error:'相片唔可以大過 10MB'},400);
+        const key = Date.now() + '-' + Math.random().toString(36).slice(2) + '-' + file.name.replace(/[^a-zA-Z0-9._-]/g,'_');
+        await env.PHOTOS.put(key, file.stream(), {httpMetadata:{contentType:file.type}});
+        await db.prepare('INSERT INTO photos (key, filename, uploaded_by) VALUES (?1, ?2, ?3)').bind(key, file.name, me.username).run();
+        return json({ok:true});
+      }
+      const m = url.pathname.match(/^\/api\/photos\/(\d+)$/);
+      if (m && request.method === 'GET') {
+        const row = await db.prepare('SELECT key FROM photos WHERE id = ?1').bind(m[1]).first();
+        if (!row) return json({error:'冇呢張相'},404);
+        const obj = await env.PHOTOS.get(row.key);
+        if (!obj) return json({error:'相片檔案唔見咗'},404);
+        return new Response(obj.body, {headers:{'Content-Type': obj.httpMetadata?.contentType || 'image/jpeg', 'Cache-Control':'private, max-age=3600'}});
+      }
+      if (m && request.method === 'DELETE') {
+        if (!me.is_admin) return json({error:'只有管理員可以刪除'},403);
+        const row = await db.prepare('SELECT key FROM photos WHERE id = ?1').bind(m[1]).first();
+        if (row) { await env.PHOTOS.delete(row.key); await db.prepare('DELETE FROM photos WHERE id = ?1').bind(m[1]).run(); }
         return json({ok:true});
       }
     }
