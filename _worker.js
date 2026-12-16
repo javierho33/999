@@ -1,0 +1,79 @@
+async function hashPw(pw, salt) {
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(pw), 'PBKDF2', false, ['deriveBits']);
+  const bits = await crypto.subtle.deriveBits({name:'PBKDF2', salt, iterations:100000, hash:'SHA-256'}, key, 256);
+  return btoa(String.fromCharCode(...new Uint8Array(bits)));
+}
+function rand(n){const a=new Uint8Array(n);crypto.getRandomValues(a);return a;}
+function b64(a){return btoa(String.fromCharCode(...a));}
+function unb64(s){return Uint8Array.from(atob(s),c=>c.charCodeAt(0));}
+async function ensure(db){
+  await db.exec("CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY AUTOINCREMENT, username TEXT UNIQUE NOT NULL, salt TEXT NOT NULL, hash TEXT NOT NULL, created_at TEXT DEFAULT CURRENT_TIMESTAMP)");
+  await db.exec("CREATE TABLE IF NOT EXISTS sessions (token TEXT PRIMARY KEY, user_id INTEGER NOT NULL, created_at TEXT DEFAULT CURRENT_TIMESTAMP)");
+  try { await db.exec("ALTER TABLE users ADD COLUMN is_admin INTEGER DEFAULT 0"); } catch {}
+}
+function json(o,status=200,headers={}){return new Response(JSON.stringify(o),{status,headers:{'Content-Type':'application/json',...headers}});}
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(request);
+    if (!env.DB) return json({error:'資料庫未綁定'},500);
+    await ensure(env.DB);
+    const db = env.DB;
+    if (url.pathname === '/api/register' && request.method === 'POST') {
+      const {username, password} = await request.json().catch(()=>({}));
+      if (!username || !password || password.length < 6) return json({error:'用戶名必填，密碼至少 6 位'},400);
+      const salt = rand(16);
+      try {
+        await db.prepare('INSERT INTO users (username, salt, hash) VALUES (?1, ?2, ?3)').bind(username.trim(), b64(salt), await hashPw(password, salt)).run();
+      } catch { return json({error:'用戶名已被註冊'},409); }
+      return json({ok:true});
+    }
+    if (url.pathname === '/api/login' && request.method === 'POST') {
+      const {username, password} = await request.json().catch(()=>({}));
+      const user = await db.prepare('SELECT * FROM users WHERE username = ?1').bind((username||'').trim()).first();
+      if (!user || await hashPw(password||'', unb64(user.salt)) !== user.hash) return json({error:'用戶名或密碼錯誤'},401);
+      const token = b64(rand(32)).replaceAll('+','-').replaceAll('/','_');
+      await db.prepare('INSERT INTO sessions (token, user_id) VALUES (?1, ?2)').bind(token, user.id).run();
+      return json({ok:true, username:user.username},200,{'Set-Cookie':`session=${token}; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=2592000`});
+    }
+    const cookie = request.headers.get('Cookie') || '';
+    const token = (cookie.match(/session=([^;]+)/)||[])[1];
+    if (url.pathname === '/api/me') {
+      if (!token) return json({user:null});
+      const row = await db.prepare('SELECT users.username, users.is_admin FROM sessions JOIN users ON users.id = sessions.user_id WHERE sessions.token = ?1').bind(token).first();
+      return json({user: row ? row.username : null, is_admin: row ? !!row.is_admin : false});
+    }
+    if (url.pathname === '/api/logout' && request.method === 'POST') {
+      if (token) await db.prepare('DELETE FROM sessions WHERE token = ?1').bind(token).run();
+      return json({ok:true},200,{'Set-Cookie':'session=; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=0'});
+    }
+    async function currentUser(){
+      if (!token) return null;
+      return await db.prepare('SELECT users.id, users.username, users.is_admin FROM sessions JOIN users ON users.id = sessions.user_id WHERE sessions.token = ?1').bind(token).first();
+    }
+    if (url.pathname === '/api/admin/claim' && request.method === 'POST') {
+      const me = await currentUser();
+      if (!me) return json({error:'未登入'},401);
+      const existing = await db.prepare('SELECT id FROM users WHERE is_admin = 1 LIMIT 1').first();
+      if (existing) return json({error:'已經有管理員'},409);
+      await db.prepare('UPDATE users SET is_admin = 1 WHERE id = ?1').bind(me.id).run();
+      return json({ok:true});
+    }
+    if (url.pathname.startsWith('/api/admin/')) {
+      const me = await currentUser();
+      if (!me || !me.is_admin) return json({error:'冇管理員權限'},403);
+      if (url.pathname === '/api/admin/users') {
+        const rows = await db.prepare('SELECT id, username, is_admin, created_at FROM users ORDER BY id').all();
+        return json({users: rows.results});
+      }
+      if (url.pathname === '/api/admin/delete' && request.method === 'POST') {
+        const {id} = await request.json().catch(()=>({}));
+        if (!id || id === me.id) return json({error:'唔可以刪自己'},400);
+        await db.prepare('DELETE FROM sessions WHERE user_id = ?1').bind(id).run();
+        await db.prepare('DELETE FROM users WHERE id = ?1').bind(id).run();
+        return json({ok:true});
+      }
+    }
+    return json({error:'not found'},404);
+  }
+};

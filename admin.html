@@ -1,0 +1,13 @@
+<!doctype html><html lang="zh-HK"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>後台 - 999.qqs.me</title>
+<style>body{font-family:-apple-system,sans-serif;background:#0f1115;color:#eee;margin:0;padding:20px}table{width:100%;border-collapse:collapse}td,th{padding:10px;border-bottom:1px solid #333;text-align:left}button{padding:8px 14px;border-radius:8px;border:0;background:#f6821f;font-weight:700;cursor:pointer}.del{background:#c0392b;color:#fff}</style></head>
+<body><h1>管理後台</h1><p id="msg">載入中…</p><button id="claimBtn" onclick="claimAdmin()">成為管理員（只限第一個）</button>
+<table id="t" style="display:none"><thead><tr><th>ID</th><th>用戶名</th><th>管理員</th><th>註冊時間</th><th></th></tr></thead><tbody></tbody></table>
+<script>
+async function load(){const r=await fetch('/api/admin/users');const d=await r.json();
+ if(d.error){msg.textContent=d.error+'。如果你係站主又未有管理員，撳下面個掣。';document.getElementById('claimBtn').style.display='block';return;}
+ msg.textContent='總用戶：'+d.users.length;t.style.display='table';
+ t.querySelector('tbody').innerHTML=d.users.map(u=>`<tr><td>${u.id}</td><td>${u.username.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}</td><td>${u.is_admin?'係':'否'}</td><td>${u.created_at||''}</td><td><button class="del" onclick="del(${u.id})">刪除</button></td></tr>`).join('');}
+async function claimAdmin(){const r=await fetch('/api/admin/claim',{method:'POST'});const d=await r.json();msg.textContent=d.error||'成功，你而家係管理員';load();}
+async function del(id){if(!confirm('確定刪除用戶 '+id+'？'))return;await fetch('/api/admin/delete',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id})});load();}
+load();
+</script></body></html>
