@@ -1,15 +1,15 @@
-<!doctype html><html lang="zh-HK"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>相簿 - 999.qqs.me</title>
+<!doctype html><html lang="zh-HK"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>文件 - 999.qqs.me</title>
 <style>body{font-family:-apple-system,sans-serif;background:#0f1115;color:#eee;margin:0;padding:20px}.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}img{width:100%;height:150px;object-fit:cover;border-radius:12px}button{padding:10px 16px;border-radius:10px;border:0;background:#f6821f;font-weight:700;cursor:pointer}.del{background:#c0392b;color:#fff}</style></head>
-<body><nav style="display:flex;gap:10px;padding:14px 20px;background:#1a1e26"><a href="/" style="color:#eee;text-decoration:none;font-weight:700">主頁</a><a href="/photos" style="color:#eee;text-decoration:none">相簿</a><a id="navAdmin" href="/admin" style="color:#eee;text-decoration:none;display:none">後台</a><a href="/settings" style="color:#eee;text-decoration:none">設定</a></nav><h1>相簿</h1><p id="msg">載入中…</p>
-<div id="up" style="display:none"><input type="file" id="f" accept="image/*"><button onclick="upload()">上載相片</button></div>
+<body><nav style="display:flex;gap:10px;padding:14px 20px;background:#1a1e26"><a href="/" style="color:#eee;text-decoration:none;font-weight:700">主頁</a><a href="/photos" style="color:#eee;text-decoration:none">文件</a><a id="navAdmin" href="/admin" style="color:#eee;text-decoration:none;display:none">後台</a><a href="/settings" style="color:#eee;text-decoration:none">設定</a></nav><h1>文件</h1><p id="msg">載入中…</p>
+<div id="up" style="display:none"><input type="file" id="f" ><button onclick="upload()">上載文件</button></div>
 <div class="grid" id="grid"></div>
 <script>
 let isAdmin=false;
 async function load(){const r=await fetch('/api/photos');const d=await r.json();
  if(d.error){msg.textContent=d.error+'，請先登入';return;}
  isAdmin=d.is_admin;up.style.display=isAdmin?'block':'none';document.getElementById('navAdmin').style.display=isAdmin?'block':'none';
- msg.textContent=d.photos.length?('共 '+d.photos.length+' 張相'):'未有相片';
- grid.innerHTML=d.photos.map(p=>`<div><img src="/api/photos/${p.id}"><p>${p.filename||''}<br>${p.uploaded_by||''} ${p.created_at||''}</p>${isAdmin?`<button class="del" onclick="del(${p.id})">刪除</button>`:''}</div>`).join('');}
+ msg.textContent=d.photos.length?('共 '+d.photos.length+' 個文件'):'未有文件';
+ grid.innerHTML=d.photos.map(p=>{const img=/\.(png|jpe?g|gif|webp|svg)$/i.test(p.filename||'');return `<div>${img?`<img src="/api/photos/${p.id}">`:`<div style="height:150px;display:flex;align-items:center;justify-content:center;background:#1a1e26;border-radius:12px;font-size:40px">📄</div>`}<p>${p.filename||''}<br>${p.uploaded_by||''} ${p.created_at||''}</p><a href="/api/photos/${p.id}?download=1"><button>下載</button></a> ${isAdmin?`<button class="del" onclick="del(${p.id})">刪除</button>`:''}</div>`}).join('');}
 async function upload(){if(!f.files[0])return;const fd=new FormData();fd.append('file',f.files[0]);
  const r=await fetch('/api/photos/upload',{method:'POST',body:fd});const d=await r.json();msg.textContent=d.error||'上載成功';load();}
 async function del(id){if(!confirm('刪除呢張相？'))return;await fetch('/api/photos/'+id,{method:'DELETE'});load();}

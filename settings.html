@@ -1,6 +1,6 @@
 <!doctype html><html lang="zh-HK"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>設定 - 999.qqs.me</title>
 <style>body{font-family:-apple-system,sans-serif;background:#0f1115;color:#eee;margin:0}main{padding:20px}button{padding:12px 20px;border-radius:12px;border:0;background:#c0392b;color:#fff;font-weight:700;cursor:pointer}</style></head>
-<body><nav style="display:flex;gap:10px;padding:14px 20px;background:#1a1e26"><a href="/" style="color:#eee;text-decoration:none;font-weight:700">主頁</a><a href="/photos" style="color:#eee;text-decoration:none">相簿</a><a id="navAdmin" href="/admin" style="color:#eee;text-decoration:none;display:none">後台</a><a href="/settings" style="color:#eee;text-decoration:none">設定</a></nav>
+<body><nav style="display:flex;gap:10px;padding:14px 20px;background:#1a1e26"><a href="/" style="color:#eee;text-decoration:none;font-weight:700">主頁</a><a href="/photos" style="color:#eee;text-decoration:none">文件</a><a id="navAdmin" href="/admin" style="color:#eee;text-decoration:none;display:none">後台</a><a href="/settings" style="color:#eee;text-decoration:none">設定</a></nav>
 <main><h1>設定</h1><p id="who">載入中…</p><button onclick="logout()">登出</button></main>
 <script>
 fetch('/api/me').then(r=>r.json()).then(d=>{who.textContent=d.user?('用戶：'+d.user+(d.is_admin?'（管理員）':'（普通用戶）')):'未登入';document.getElementById('navAdmin').style.display=d.is_admin?'block':'none';});

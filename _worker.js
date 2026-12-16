@@ -115,8 +115,8 @@ export default {
         if (!me.is_admin) return json({error:'只有管理員可以上載'},403);
         const form = await request.formData();
         const file = form.get('file');
-        if (!file || !file.type.startsWith('image/')) return json({error:'請揀相片檔案'},400);
-        if (file.size > 10 * 1024 * 1024) return json({error:'相片唔可以大過 10MB'},400);
+        if (!file) return json({error:'請揀檔案'},400);
+        if (file.size > 10 * 1024 * 1024) return json({error:'檔案唔可以大過 10MB'},400);
         const key = Date.now() + '-' + Math.random().toString(36).slice(2) + '-' + file.name.replace(/[^a-zA-Z0-9._-]/g,'_');
         await env.PHOTOS_KV.put(key, await file.arrayBuffer(), {metadata:{contentType:file.type}});
         await db.prepare('INSERT INTO photos (key, filename, uploaded_by) VALUES (?1, ?2, ?3)').bind(key, file.name, me.username).run();
@@ -128,7 +128,7 @@ export default {
         if (!row) return json({error:'冇呢張相'},404);
         const {value, metadata} = await env.PHOTOS_KV.getWithMetadata(row.key, {type:'arrayBuffer'});
         if (!value) return json({error:'相片檔案唔見咗'},404);
-        return new Response(value, {headers:{'Content-Type': metadata?.contentType || 'image/jpeg', 'Cache-Control':'private, max-age=3600'}});
+        return new Response(value, {headers:{'Content-Type': metadata?.contentType || 'image/jpeg', 'Cache-Control':'private, max-age=3600', ...(url.searchParams.get('download')?{'Content-Disposition':'attachment'}:{})}});
       }
       if (m && request.method === 'DELETE') {
         if (!me.is_admin) return json({error:'只有管理員可以刪除'},403);
