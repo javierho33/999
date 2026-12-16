@@ -1,8 +1,10 @@
 <!doctype html><html lang="zh-HK"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>後台 - 999.qqs.me</title>
 <style>body{font-family:-apple-system,sans-serif;background:#0f1115;color:#eee;margin:0;padding:20px}table{width:100%;border-collapse:collapse}td,th{padding:10px;border-bottom:1px solid #333;text-align:left}button{padding:8px 14px;border-radius:8px;border:0;background:#f6821f;font-weight:700;cursor:pointer}.del{background:#c0392b;color:#fff}</style></head>
-<body><h1>管理後台</h1><p id="msg">載入中…</p><button id="claimBtn" onclick="claimAdmin()">成為管理員（只限第一個）</button>
-<h2>設備管理</h2><div id="devices">載入中…</div><h2>IP 管理</h2><div id="bans"></div>
-<table id="t" style="display:none"><thead><tr><th>ID</th><th>用戶名</th><th>管理員</th><th>註冊時間</th><th></th></tr></thead><tbody></tbody></table>
+<body><nav style="display:flex;gap:10px;padding:14px 20px;background:#1a1e26"><a href="/" style="color:#eee;text-decoration:none;font-weight:700">主頁</a><a href="/photos" style="color:#eee;text-decoration:none">相簿</a><a href="/admin" style="color:#eee;text-decoration:none">後台</a></nav><h1>管理後台</h1><p id="msg">載入中…</p><button id="claimBtn" onclick="claimAdmin()">成為管理員（只限第一個）</button>
+<div style="display:flex;gap:8px;margin:16px 0"><button onclick="tab('users')">用戶</button><button onclick="tab('devicesTab')">設備</button><button onclick="tab('ipTab')">IP</button></div>
+<section id="devicesTab" style="display:none"><h2>設備管理</h2><div id="devices">載入中…</div></section>
+<section id="ipTab" style="display:none"><h2>IP 管理</h2><div id="bans"></div></section>
+<section id="users"><table id="t" style="display:none"><thead><tr><th>ID</th><th>用戶名</th><th>管理員</th><th>註冊時間</th><th></th></tr></thead><tbody></tbody></table></section>
 <script>
 async function load(){const r=await fetch('/api/admin/users');const d=await r.json();
  if(d.error){msg.textContent=d.error+'。如果你係站主又未有管理員，撳下面個掣。';document.getElementById('claimBtn').style.display='block';return;}
@@ -17,5 +19,6 @@ async function loadDevices(){const r=await fetch('/api/admin/devices');const d=a
 async function kick(token){await fetch('/api/admin/kick',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token})});loadDevices();}
 async function banIp(ip){if(!confirm('封禁 IP '+ip+'？'))return;await fetch('/api/admin/ban-ip',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ip})});loadDevices();}
 async function unbanIp(ip){await fetch('/api/admin/unban-ip',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ip})});loadDevices();}
+function tab(id){['users','devicesTab','ipTab'].forEach(x=>document.getElementById(x).style.display=x===id?'block':'none');}
 load();loadDevices();
 </script></body></html>

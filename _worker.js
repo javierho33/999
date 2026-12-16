@@ -106,7 +106,7 @@ export default {
     if (url.pathname.startsWith('/api/photos')) {
       const me = await currentUser();
       if (!me) return json({error:'未登入'},401);
-      if (!env.PHOTOS) return json({error:'相片儲存未綁定'},500);
+      if (!env.PHOTOS_KV) return json({error:'相片儲存未綁定'},500);
       if (url.pathname === '/api/photos' && request.method === 'GET') {
         const rows = await db.prepare('SELECT id, filename, uploaded_by, created_at FROM photos ORDER BY id DESC').all();
         return json({photos: rows.results, is_admin: !!me.is_admin});
@@ -118,7 +118,7 @@ export default {
         if (!file || !file.type.startsWith('image/')) return json({error:'請揀相片檔案'},400);
         if (file.size > 10 * 1024 * 1024) return json({error:'相片唔可以大過 10MB'},400);
         const key = Date.now() + '-' + Math.random().toString(36).slice(2) + '-' + file.name.replace(/[^a-zA-Z0-9._-]/g,'_');
-        await env.PHOTOS.put(key, file.stream(), {httpMetadata:{contentType:file.type}});
+        await env.PHOTOS_KV.put(key, await file.arrayBuffer(), {metadata:{contentType:file.type}});
         await db.prepare('INSERT INTO photos (key, filename, uploaded_by) VALUES (?1, ?2, ?3)').bind(key, file.name, me.username).run();
         return json({ok:true});
       }
@@ -126,14 +126,14 @@ export default {
       if (m && request.method === 'GET') {
         const row = await db.prepare('SELECT key FROM photos WHERE id = ?1').bind(m[1]).first();
         if (!row) return json({error:'冇呢張相'},404);
-        const obj = await env.PHOTOS.get(row.key);
-        if (!obj) return json({error:'相片檔案唔見咗'},404);
-        return new Response(obj.body, {headers:{'Content-Type': obj.httpMetadata?.contentType || 'image/jpeg', 'Cache-Control':'private, max-age=3600'}});
+        const {value, metadata} = await env.PHOTOS_KV.getWithMetadata(row.key, {type:'arrayBuffer'});
+        if (!value) return json({error:'相片檔案唔見咗'},404);
+        return new Response(value, {headers:{'Content-Type': metadata?.contentType || 'image/jpeg', 'Cache-Control':'private, max-age=3600'}});
       }
       if (m && request.method === 'DELETE') {
         if (!me.is_admin) return json({error:'只有管理員可以刪除'},403);
         const row = await db.prepare('SELECT key FROM photos WHERE id = ?1').bind(m[1]).first();
-        if (row) { await env.PHOTOS.delete(row.key); await db.prepare('DELETE FROM photos WHERE id = ?1').bind(m[1]).run(); }
+        if (row) { await env.PHOTOS_KV.delete(row.key); await db.prepare('DELETE FROM photos WHERE id = ?1').bind(m[1]).run(); }
         return json({ok:true});
       }
     }
