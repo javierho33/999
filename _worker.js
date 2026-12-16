@@ -10,6 +10,9 @@ async function ensure(db){
   await db.exec("CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY AUTOINCREMENT, username TEXT UNIQUE NOT NULL, salt TEXT NOT NULL, hash TEXT NOT NULL, created_at TEXT DEFAULT CURRENT_TIMESTAMP)");
   await db.exec("CREATE TABLE IF NOT EXISTS sessions (token TEXT PRIMARY KEY, user_id INTEGER NOT NULL, created_at TEXT DEFAULT CURRENT_TIMESTAMP)");
   try { await db.exec("ALTER TABLE users ADD COLUMN is_admin INTEGER DEFAULT 0"); } catch {}
+  try { await db.exec("ALTER TABLE sessions ADD COLUMN ip TEXT"); } catch {}
+  try { await db.exec("ALTER TABLE sessions ADD COLUMN user_agent TEXT"); } catch {}
+  await db.exec("CREATE TABLE IF NOT EXISTS banned_ips (ip TEXT PRIMARY KEY, created_at TEXT DEFAULT CURRENT_TIMESTAMP)");
 }
 function json(o,status=200,headers={}){return new Response(JSON.stringify(o),{status,headers:{'Content-Type':'application/json',...headers}});}
 export default {
@@ -29,11 +32,14 @@ export default {
       return json({ok:true});
     }
     if (url.pathname === '/api/login' && request.method === 'POST') {
+      const ip = request.headers.get('CF-Connecting-IP') || '';
+      const banned = await db.prepare('SELECT ip FROM banned_ips WHERE ip = ?1').bind(ip).first();
+      if (banned) return json({error:'呢個 IP 已被封禁'},403);
       const {username, password} = await request.json().catch(()=>({}));
       const user = await db.prepare('SELECT * FROM users WHERE username = ?1').bind((username||'').trim()).first();
       if (!user || await hashPw(password||'', unb64(user.salt)) !== user.hash) return json({error:'用戶名或密碼錯誤'},401);
       const token = b64(rand(32)).replaceAll('+','-').replaceAll('/','_');
-      await db.prepare('INSERT INTO sessions (token, user_id) VALUES (?1, ?2)').bind(token, user.id).run();
+      await db.prepare('INSERT INTO sessions (token, user_id, ip, user_agent) VALUES (?1, ?2, ?3, ?4)').bind(token, user.id, ip, request.headers.get('User-Agent')||'').run();
       return json({ok:true, username:user.username},200,{'Set-Cookie':`session=${token}; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=2592000`});
     }
     const cookie = request.headers.get('Cookie') || '';
@@ -65,6 +71,28 @@ export default {
       if (url.pathname === '/api/admin/users') {
         const rows = await db.prepare('SELECT id, username, is_admin, created_at FROM users ORDER BY id').all();
         return json({users: rows.results});
+      }
+      if (url.pathname === '/api/admin/devices') {
+        const rows = await db.prepare('SELECT sessions.token, users.username, sessions.ip, sessions.user_agent, sessions.created_at FROM sessions JOIN users ON users.id = sessions.user_id ORDER BY sessions.created_at DESC').all();
+        const bans = await db.prepare('SELECT ip, created_at FROM banned_ips ORDER BY created_at DESC').all();
+        return json({devices: rows.results, banned_ips: bans.results});
+      }
+      if (url.pathname === '/api/admin/kick' && request.method === 'POST') {
+        const {token: t} = await request.json().catch(()=>({}));
+        if (t) await db.prepare('DELETE FROM sessions WHERE token = ?1').bind(t).run();
+        return json({ok:true});
+      }
+      if (url.pathname === '/api/admin/ban-ip' && request.method === 'POST') {
+        const {ip} = await request.json().catch(()=>({}));
+        if (!ip) return json({error:'冇 IP'},400);
+        await db.prepare('INSERT OR IGNORE INTO banned_ips (ip) VALUES (?1)').bind(ip).run();
+        await db.prepare('DELETE FROM sessions WHERE ip = ?1').bind(ip).run();
+        return json({ok:true});
+      }
+      if (url.pathname === '/api/admin/unban-ip' && request.method === 'POST') {
+        const {ip} = await request.json().catch(()=>({}));
+        if (ip) await db.prepare('DELETE FROM banned_ips WHERE ip = ?1').bind(ip).run();
+        return json({ok:true});
       }
       if (url.pathname === '/api/admin/delete' && request.method === 'POST') {
         const {id} = await request.json().catch(()=>({}));
