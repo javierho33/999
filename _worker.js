@@ -116,7 +116,7 @@ export default {
         const form = await request.formData();
         const file = form.get('file');
         if (!file) return json({error:'請揀檔案'},400);
-        if (file.size > 10 * 1024 * 1024) return json({error:'檔案唔可以大過 10MB'},400);
+        if (file.size > 25 * 1024 * 1024) return json({error:'檔案唔可以大過 25MB'},400);
         const key = Date.now() + '-' + Math.random().toString(36).slice(2) + '-' + file.name.replace(/[^a-zA-Z0-9._-]/g,'_');
         await env.PHOTOS_KV.put(key, await file.arrayBuffer(), {metadata:{contentType:file.type}});
         await db.prepare('INSERT INTO photos (key, filename, uploaded_by) VALUES (?1, ?2, ?3)').bind(key, file.name, me.username).run();
