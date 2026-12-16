@@ -12,6 +12,7 @@ async function ensure(db){
   try { await db.exec("ALTER TABLE users ADD COLUMN is_admin INTEGER DEFAULT 0"); } catch {}
   try { await db.exec("ALTER TABLE sessions ADD COLUMN ip TEXT"); } catch {}
   try { await db.exec("ALTER TABLE sessions ADD COLUMN user_agent TEXT"); } catch {}
+  try { await db.exec("ALTER TABLE sessions ADD COLUMN country TEXT"); } catch {}
   await db.exec("CREATE TABLE IF NOT EXISTS banned_ips (ip TEXT PRIMARY KEY, created_at TEXT DEFAULT CURRENT_TIMESTAMP)");
   await db.exec("CREATE TABLE IF NOT EXISTS photos (id INTEGER PRIMARY KEY AUTOINCREMENT, key TEXT UNIQUE NOT NULL, filename TEXT, uploaded_by TEXT, created_at TEXT DEFAULT CURRENT_TIMESTAMP)");
 }
@@ -40,7 +41,7 @@ export default {
       const user = await db.prepare('SELECT * FROM users WHERE username = ?1').bind((username||'').trim()).first();
       if (!user || await hashPw(password||'', unb64(user.salt)) !== user.hash) return json({error:'用戶名或密碼錯誤'},401);
       const token = b64(rand(32)).replaceAll('+','-').replaceAll('/','_');
-      await db.prepare('INSERT INTO sessions (token, user_id, ip, user_agent) VALUES (?1, ?2, ?3, ?4)').bind(token, user.id, ip, request.headers.get('User-Agent')||'').run();
+      await db.prepare('INSERT INTO sessions (token, user_id, ip, user_agent, country) VALUES (?1, ?2, ?3, ?4, ?5)').bind(token, user.id, ip, request.headers.get('User-Agent')||'', request.cf?.country||'').run();
       return json({ok:true, username:user.username},200,{'Set-Cookie':`session=${token}; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=2592000`});
     }
     const cookie = request.headers.get('Cookie') || '';
@@ -74,7 +75,7 @@ export default {
         return json({users: rows.results});
       }
       if (url.pathname === '/api/admin/devices') {
-        const rows = await db.prepare('SELECT sessions.token, users.username, sessions.ip, sessions.user_agent, sessions.created_at FROM sessions JOIN users ON users.id = sessions.user_id ORDER BY sessions.created_at DESC').all();
+        const rows = await db.prepare('SELECT sessions.token, users.username, sessions.ip, sessions.country, sessions.user_agent, sessions.created_at FROM sessions JOIN users ON users.id = sessions.user_id ORDER BY sessions.created_at DESC').all();
         const bans = await db.prepare('SELECT ip, created_at FROM banned_ips ORDER BY created_at DESC').all();
         return json({devices: rows.results, banned_ips: bans.results});
       }
