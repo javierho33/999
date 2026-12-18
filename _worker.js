@@ -112,7 +112,7 @@ export default {
       const {message} = await request.json().catch(()=>({}));
       if (!message || message.length > 8000) return json({error:'訊息必填，最多 8000 字'},400);
       try {
-        const out = await env.AI.run('@cf/zai-org/glm-5.3', {messages:[{role:'system',content:'你係編程助手，專門寫同解釋代碼，用繁體中文（香港）回答，代碼要完整可運行。'},{role:'user',content:message}], max_tokens:512});
+        const out = await env.AI.run('@cf/qwen/qwen2.5-coder-32b-instruct', {messages:[{role:'system',content:'你係編程助手，專門寫同解釋代碼，用繁體中文（香港）回答，代碼要完整可運行。'},{role:'user',content:message}], max_tokens:512});
         const reply = out.response || '';
         const day = new Date().toISOString().slice(0,10);
         await db.prepare('INSERT INTO ai_usage (day, calls, chars) VALUES (?1,1,?2) ON CONFLICT(day) DO UPDATE SET calls=calls+1, chars=chars+?2').bind(day, message.length + reply.length).run();
