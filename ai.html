@@ -1,11 +1,12 @@
 <!doctype html><html lang="zh-HK"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AI 聊天</title>
 <style>body{font-family:-apple-system,sans-serif;background:#0f1115;color:#eee;margin:0}nav{display:flex;gap:10px;padding:14px 20px;background:#1a1e26}nav a{color:#eee;text-decoration:none}main{max-width:640px;margin:auto;padding:16px}#log{display:flex;flex-direction:column;gap:10px;margin-bottom:12px}.m{padding:10px 14px;border-radius:14px;max-width:85%;white-space:pre-wrap}.me{background:#f6821f;color:#111;align-self:flex-end}.ai{background:#1a1e26;align-self:flex-start}form{display:flex;gap:8px}input{flex:1;padding:12px;border-radius:10px;border:1px solid #333;background:#111;color:#eee}button{padding:12px 18px;border-radius:10px;border:0;background:#f6821f;font-weight:700}</style></head>
 <body><nav><a href="/" style="font-weight:700">主頁</a><a href="/photos">文件</a><a href="/ai">AI</a><a href="/settings">設定</a></nav>
-<main><h1>AI 聊天</h1><div id="log"></div><form id="f"><input id="t" placeholder="打句嘢問 AI…" maxlength="1000"><button>傳送</button></form></main>
+<main><h1>AI 聊天</h1><div id="log"></div><form id="f"><label style="padding:12px;border-radius:10px;background:#2a2f3a;cursor:pointer">📎<input id="file" type="file" accept=".js,.ts,.py,.html,.css,.json,.txt,.md,.java,.c,.cpp,.swift,.php,.sh" style="display:none"></label><input id="t" placeholder="打句嘢問 AI…" maxlength="1000"><button>傳送</button></form></main>
 <script>
 const log=document.getElementById('log');
 function add(cls,text){const d=document.createElement('div');d.className='m '+cls;d.textContent=text;log.appendChild(d);scrollTo(0,document.body.scrollHeight);return d;}
-document.getElementById('f').onsubmit=async e=>{e.preventDefault();const t=document.getElementById('t');const msg=t.value.trim();if(!msg)return;t.value='';add('me',msg);const wait=add('ai','諗緊…');
- try{const r=await fetch('/api/ai',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:msg})});const d=await r.json();wait.textContent=d.reply||d.error||'冇回覆';}catch{wait.textContent='連唔到，請再試';}};
+document.getElementById('f').onsubmit=async e=>{e.preventDefault();const t=document.getElementById('t');const msg=t.value.trim();if(!msg)return;t.value='';const ft=fileText;fileText='';add('me',msg);const wait=add('ai','諗緊…');
+ try{const r=await fetch('/api/ai',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:(msg+ft).slice(0,8000)})});const d=await r.json();wait.textContent=d.reply||d.error||'冇回覆';}catch{wait.textContent='連唔到，請再試';}};
+let fileText='';document.getElementById('file').onchange=async e=>{const f=e.target.files[0];if(!f)return;if(f.size>200000){add('ai','檔案太大，最多 200KB');return;}fileText='\n\n檔案 '+f.name+':\n'+await f.text();add('me','📎 '+f.name);};
 fetch('/api/me').then(r=>r.json()).then(d=>{if(!d.user)location.href='/';});
 </script></body></html>

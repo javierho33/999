@@ -109,7 +109,7 @@ export default {
       if (!me) return json({error:'未登入'},401);
       if (!env.AI) return json({error:'AI 未綁定'},500);
       const {message} = await request.json().catch(()=>({}));
-      if (!message || message.length > 1000) return json({error:'訊息必填，最多 1000 字'},400);
+      if (!message || message.length > 8000) return json({error:'訊息必填，最多 8000 字'},400);
       try {
         const out = await env.AI.run('@cf/qwen/qwen2.5-coder-32b-instruct', {messages:[{role:'system',content:'你係編程助手，專門寫同解釋代碼，用繁體中文（香港）回答，代碼要完整可運行。'},{role:'user',content:message}], max_tokens:512});
         return json({reply: out.response || ''});
