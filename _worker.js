@@ -111,7 +111,7 @@ export default {
       const {message} = await request.json().catch(()=>({}));
       if (!message || message.length > 1000) return json({error:'訊息必填，最多 1000 字'},400);
       try {
-        const out = await env.AI.run('@cf/meta/llama-3.1-8b-instruct-fp8-fast', {messages:[{role:'system',content:'你係一個友善助手，用繁體中文（香港）簡短回答。'},{role:'user',content:message}], max_tokens:512});
+        const out = await env.AI.run('@cf/qwen/qwen2.5-coder-32b-instruct', {messages:[{role:'system',content:'你係編程助手，專門寫同解釋代碼，用繁體中文（香港）回答，代碼要完整可運行。'},{role:'user',content:message}], max_tokens:512});
         return json({reply: out.response || ''});
       } catch(e) { return json({error:'AI 暫時用唔到，可能免費額度用完'},502); }
     }
