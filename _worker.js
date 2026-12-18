@@ -14,6 +14,7 @@ async function ensure(db){
   try { await db.exec("ALTER TABLE sessions ADD COLUMN user_agent TEXT"); } catch {}
   try { await db.exec("ALTER TABLE sessions ADD COLUMN country TEXT"); } catch {}
   await db.exec("CREATE TABLE IF NOT EXISTS banned_ips (ip TEXT PRIMARY KEY, created_at TEXT DEFAULT CURRENT_TIMESTAMP)");
+  await db.exec("CREATE TABLE IF NOT EXISTS ai_usage (day TEXT PRIMARY KEY, calls INTEGER DEFAULT 0, chars INTEGER DEFAULT 0)");
   await db.exec("CREATE TABLE IF NOT EXISTS photos (id INTEGER PRIMARY KEY AUTOINCREMENT, key TEXT UNIQUE NOT NULL, filename TEXT, uploaded_by TEXT, created_at TEXT DEFAULT CURRENT_TIMESTAMP)");
 }
 function json(o,status=200,headers={}){return new Response(JSON.stringify(o),{status,headers:{'Content-Type':'application/json',...headers}});}
@@ -112,7 +113,12 @@ export default {
       if (!message || message.length > 8000) return json({error:'訊息必填，最多 8000 字'},400);
       try {
         const out = await env.AI.run('@cf/zai-org/glm-5.3', {messages:[{role:'system',content:'你係編程助手，專門寫同解釋代碼，用繁體中文（香港）回答，代碼要完整可運行。'},{role:'user',content:message}], max_tokens:512});
-        return json({reply: out.response || ''});
+        const reply = out.response || '';
+        const day = new Date().toISOString().slice(0,10);
+        await db.prepare('INSERT INTO ai_usage (day, calls, chars) VALUES (?1,1,?2) ON CONFLICT(day) DO UPDATE SET calls=calls+1, chars=chars+?2').bind(day, message.length + reply.length).run();
+        const u = await db.prepare('SELECT calls, chars FROM ai_usage WHERE day=?1').bind(day).first();
+        const estTokens = Math.round((u?.chars||0)/3);
+        return json({reply, usage:{calls:u?.calls||0, est_tokens:estTokens, daily_free_neurons:10000}});
       } catch(e) { return json({error:'AI 暫時用唔到，可能免費額度用完'},502); }
     }
     if (url.pathname.startsWith('/api/photos')) {
