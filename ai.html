@@ -6,7 +6,7 @@
 const log=document.getElementById('log');
 function add(cls,text){const d=document.createElement('div');d.className='m '+cls;d.textContent=text;log.appendChild(d);scrollTo(0,document.body.scrollHeight);return d;}
 document.getElementById('f').onsubmit=async e=>{e.preventDefault();const t=document.getElementById('t');const msg=t.value.trim();if(!msg)return;t.value='';const ft=fileText;fileText='';add('me',msg);const wait=add('ai','諗緊…');
- try{const r=await fetch('/api/ai',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:(msg+ft).slice(0,8000)})});const d=await r.json();wait.textContent=d.reply||d.error||'冇回覆';if(d.usage)document.getElementById('usage').textContent='今日已用約 '+d.usage.est_tokens+' token（'+d.usage.calls+' 次），每日免費 10,000 neurons';}catch{wait.textContent='連唔到，請再試';}};
-let fileText='';document.getElementById('file').onchange=async e=>{const f=e.target.files[0];if(!f)return;if(f.size>200000){add('ai','檔案太大，最多 200KB');return;}fileText='\n\n檔案 '+f.name+':\n'+await f.text();add('me','📎 '+f.name);};
+ try{const r=await fetch('/api/ai',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:(msg+ft).slice(0,30000)})});const d=await r.json();wait.textContent=d.reply||d.error||'冇回覆';if(d.usage)document.getElementById('usage').textContent='今日已用約 '+d.usage.est_tokens+' token（'+d.usage.calls+' 次），每日免費 10,000 neurons';}catch{wait.textContent='連唔到，請再試';}};
+let fileText='';document.getElementById('file').onchange=async e=>{const f=e.target.files[0];if(!f)return;if(f.size>10000000){add('ai','檔案太大，最多 10MB');return;}fileText='\n\n檔案 '+f.name+':\n'+await f.text();add('me','📎 '+f.name);};
 fetch('/api/me').then(r=>r.json()).then(d=>{if(!d.user)location.href='/';});
 </script></body></html>
