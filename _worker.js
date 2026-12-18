@@ -104,6 +104,17 @@ export default {
         return json({ok:true});
       }
     }
+    if (url.pathname === '/api/ai' && request.method === 'POST') {
+      const me = await currentUser();
+      if (!me) return json({error:'未登入'},401);
+      if (!env.AI) return json({error:'AI 未綁定'},500);
+      const {message} = await request.json().catch(()=>({}));
+      if (!message || message.length > 1000) return json({error:'訊息必填，最多 1000 字'},400);
+      try {
+        const out = await env.AI.run('@cf/meta/llama-3.1-8b-instruct-fp8-fast', {messages:[{role:'system',content:'你係一個友善助手，用繁體中文（香港）簡短回答。'},{role:'user',content:message}], max_tokens:512});
+        return json({reply: out.response || ''});
+      } catch(e) { return json({error:'AI 暫時用唔到，可能免費額度用完'},502); }
+    }
     if (url.pathname.startsWith('/api/photos')) {
       const me = await currentUser();
       if (!me) return json({error:'未登入'},401);
